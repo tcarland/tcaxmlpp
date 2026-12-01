@@ -78,6 +78,9 @@ class XmlNode {
 
     virtual ~XmlNode();
 
+    XmlNode   ( const XmlNode & ) = delete;
+    XmlNode&  operator= ( const XmlNode & ) = delete;
+
 
     xmlNodePtr     getNode();
     xmlNodePtr     getNodePtr()   { return this->getNode(); }

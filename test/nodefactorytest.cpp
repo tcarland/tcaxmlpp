@@ -1,5 +1,6 @@
 /* nodefactorytest */
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 
 #include <iostream>
@@ -18,6 +19,12 @@ void usage()
 int main ( int argc, char ** argv )
 {
     std::string  infile = "test.xml";
+
+    if ( argc > 1 )
+        infile = argv[1];
+
+    if ( infile == "-h" || infile == "--help" )
+        usage();
 
     printf("infile: %s\n", infile.c_str());
 

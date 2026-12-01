@@ -39,7 +39,7 @@ bool
 XmlDocument::_Libinit = false;
 
 const char*
-XmlDocument::_Version = "1.4.1";
+XmlDocument::_Version = "1.4.2";
 
 
 //-------------------------------------------------------------//
@@ -67,7 +67,8 @@ XmlDocument::XmlDocument()
 
 
 XmlDocument::XmlDocument ( const char * xmlfrag, size_t len )
-    : _doc(nullptr),
+    : _roottag(DEFAULT_ROOT_TAGNAME),
+      _doc(nullptr),
       _root(nullptr),
       _nodeFactory(new DefaultNodeFactory()),
       _debug(false)
@@ -124,7 +125,7 @@ XmlDocument::initDocument ( const std::string & filename, bool create )
     {
         _xmlfile = filename;
 
-        if ( _doc != nullptr )
+        if ( _root || _doc )
             this->clearDocument();
 
         _doc = ::xmlNewDoc((const xmlChar*) "1.0");
@@ -166,7 +167,7 @@ XmlDocument::readMemory ( const char * xmlblob, size_t len )
 {
     bool  result = false;
 
-    if ( _root )
+    if ( _root || _doc )
         this->clearDocument();
 
     result = this->initParser(xmlblob, len);
@@ -191,12 +192,15 @@ XmlDocument::readFile ( const std::string & filename )
 {
     bool result = false;
 
-    if ( _root )
+    if ( _root || _doc )
         this->clearDocument();
 
     if ( XmlDocument::IsReadable(filename) ) {
         _xmlfile = filename;
         result = this->initParser(filename);
+    } else {
+        _errStr = "XmlDocument Error, File not found or not readable: ";
+        _errStr.append(filename);
     }
 
     if ( result && _doc ) {
@@ -216,6 +220,11 @@ bool
 XmlDocument::writeFile ( const std::string & filename )
 {
     int r = -1;
+
+    if ( _doc == nullptr ) {
+        _errStr = "XmlDocument Error: no document to write";
+        return false;
+    }
 
     if ( _encoding.length() == 0 ) {
         r = ::xmlSaveFormatFile(filename.c_str(), _doc, 1);
@@ -388,11 +397,8 @@ XmlDocument::initParser ( const std::string & filename )
         return false;
     }
 
-    if ( ! this->validate() ) {
-        _errStr = "XmlDocument Error: XML failed DTD validation";
-        this->clearDocument();
+    if ( ! this->validate() )
         return false;
-    }
 
     if ( _doc->encoding )
         _encoding = (const char*) _doc->encoding;
@@ -414,10 +420,8 @@ XmlDocument::initParser ( const char * xmlblob, size_t len )
         return false;
     }
 
-    if ( ! this->validate() ) {
-        _errStr = "XmlDocument Error: xml failed DTD validation";
+    if ( ! this->validate() )
         return false;
-    }
 
     if ( _doc->encoding )
         _encoding = (const char*) _doc->encoding;
@@ -429,27 +433,43 @@ XmlDocument::initParser ( const char * xmlblob, size_t len )
 
 /**  Validates the internal document using the defined DTD. If no dtd
   *  has been defined, the validation is not attempted and this simply
-  *  returns true.
+  *  returns true. On failure, the error string is set accordingly.
  **/
 bool
 XmlDocument::validate()
 {
+    xmlDtdPtr        dtd;
+    xmlValidCtxtPtr  ctxt;
+    int              valid;
+
     if ( _doc == nullptr )
         return false;
 
-    if ( _dtdfile.length() > 0 )
-    {
-        xmlDtdPtr    dtd;
-        xmlValidCtxt cvp;
+    if ( _dtdfile.empty() )
+        return true;
 
-        dtd = ::xmlParseDTD(NULL, (const xmlChar*) _dtdfile.c_str());
+    dtd = ::xmlParseDTD(nullptr, (const xmlChar*) _dtdfile.c_str());
 
-        if ( ! xmlValidateDtd(&cvp, _doc, dtd) ) {
-            ::xmlFreeDtd(dtd);
-            return false;
-        } else {
-            ::xmlFreeDtd(dtd);
-        }
+    if ( dtd == nullptr ) {
+        _errStr = "XmlDocument Error: unable to parse DTD file: ";
+        _errStr.append(_dtdfile);
+        return false;
+    }
+
+    if ( (ctxt = ::xmlNewValidCtxt()) == nullptr ) {
+        _errStr = "XmlDocument Error: unable to allocate validation context";
+        ::xmlFreeDtd(dtd);
+        return false;
+    }
+
+    valid = ::xmlValidateDtd(ctxt, _doc, dtd);
+
+    ::xmlFreeValidCtxt(ctxt);
+    ::xmlFreeDtd(dtd);
+
+    if ( ! valid ) {
+        _errStr = "XmlDocument Error: XML failed DTD validation";
+        return false;
     }
 
     return true;
