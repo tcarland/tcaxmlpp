@@ -49,6 +49,16 @@ git clone https://github.com/tcarland/tcamake.git
 
 Then run 'make' to build the library.
 
+## Testing
+
+- `make check` builds the library and tests, then runs the unit tests
+  (`test/unittest`) and the example programs.
+- `make memcheck` runs the same programs under valgrind, failing on
+  memory errors or leaks.
+
+The unit tests intentionally parse malformed and invalid documents,
+so libxml2 error messages on stderr are expected.
+
 
 ## Usage Notes
 

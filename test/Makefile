@@ -7,10 +7,10 @@ endif
 INCLUDES =	-I../include
 LIBS =  -L../lib -ltcaxmlpp 
 
-BIN =		xmltest xmldump nodeftest
-OBJS = 		xmltest.o 
+BIN =		xmltest xmldump nodeftest unittest
+OBJS = 		xmltest.o
 
-ALL_OBJS =	$(OBJS) xmldump.o nodefactorytest.o
+ALL_OBJS =	$(OBJS) xmldump.o nodefactorytest.o unittest.o
 ALL_BINS = 	$(BIN)
 
 # -----------
@@ -23,7 +23,7 @@ include $(TCAMAKE_HOME)/tcamake_include
 
 # -----------
 
-all: xmltest nodeftest xmldump
+all: xmltest nodeftest xmldump unittest
 
 
 xmltest: $(OBJS)
@@ -38,11 +38,15 @@ xmldump: xmldump.o
 	$(make-cxxbin-rule)
 	@echo
 
+unittest: unittest.o
+	$(make-cxxbin-rule)
+	@echo
+
 clean:
 	$(RM) $(OBJS) \
 	*.d *.D *.bd *.o lib/*.bd
 
 distclean: clean
-	$(RM) $(BIN) xmltestout.xml
+	$(RM) $(BIN) xmltestout.xml unittest-*.xml
 
 install:

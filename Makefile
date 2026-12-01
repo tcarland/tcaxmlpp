@@ -62,9 +62,29 @@ doc-clean:
 	(cd docs; $(MAKE) clean )
 	@echo
 
-.PHONY: test
+.PHONY: test check memcheck
 test:
 	( cd test; $(MAKE) all )
+	@echo
+
+check: lib
+	( cd test; $(MAKE) all )
+	( cd test; LD_LIBRARY_PATH=../lib ./unittest )
+	( cd test; LD_LIBRARY_PATH=../lib ./xmltest test.xml > /dev/null )
+	( cd test; LD_LIBRARY_PATH=../lib ./nodeftest test.xml > /dev/null )
+	( cd test; LD_LIBRARY_PATH=../lib ./xmldump test.xml > /dev/null )
+	@echo
+
+VALGRIND = valgrind -q --leak-check=full --show-leak-kinds=definite,indirect \
+           --errors-for-leak-kinds=definite,indirect --error-exitcode=1
+
+memcheck: lib
+	( cd test; $(MAKE) all )
+	( cd test; LD_LIBRARY_PATH=../lib $(VALGRIND) ./unittest > /dev/null )
+	( cd test; LD_LIBRARY_PATH=../lib $(VALGRIND) ./xmltest test.xml > /dev/null )
+	( cd test; LD_LIBRARY_PATH=../lib $(VALGRIND) ./nodeftest test.xml > /dev/null )
+	( cd test; LD_LIBRARY_PATH=../lib $(VALGRIND) ./xmldump test.xml > /dev/null )
+	@echo "memcheck passed"
 	@echo
 
 test-clean:

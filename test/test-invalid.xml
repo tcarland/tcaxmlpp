@@ -1,0 +1,3 @@
+<?xml version="1.0"?>
+<!-- well-formed, but invalid according to test.dtd -->
+<a><c/></a>
