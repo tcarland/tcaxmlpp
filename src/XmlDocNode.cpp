@@ -42,17 +42,35 @@ XmlDocNodeFactory::operator() ( XmlNode * parent, xmlNodePtr node, bool r )
  *  for a given node. This also serves as a simple example of using
  *  the XmlNodeFactory class for creating specialized XmlNode objects.
  *
- *  Note that XmlNodeFactory only provides a factory class for
- *  customizing the root level node. Further node customization is
- *  accomplished by overriding XmlNode::recursiveWalk().
+ *  Note that XmlNodeFactory is only invoked for the root level node.
+ *  Child node types are determined by overriding XmlNode::recursiveWalk().
+ *  Since virtual calls made from the XmlNode base constructor do not
+ *  reach the derived class, a derived node must pass 'false' for the
+ *  base class recursive_walk and perform the walk itself, as done here.
  */
 XmlDocNode::XmlDocNode ( XmlDocument * doc,
                          XmlNode     * parent,
                          xmlNodePtr    node,
                          bool          recurse )
-    : XmlNode(parent, node, recurse),
+    : XmlNode(parent, node, false),
       _doc(doc)
-{}
+{
+    if ( _node && recurse ) {
+        this->recursiveWalk();
+        this->readNodeAttributes();
+    }
+}
+
+
+/**  Creates XmlDocNode children holding the same document reference. */
+void
+XmlDocNode::recursiveWalk()
+{
+    xmlNodePtr  chld;
+
+    for ( chld = _node->children; chld; chld = chld->next )
+        this->addNode(new XmlDocNode(_doc, this, chld, true));
+}
 
 
 /**  Alias for getDocument() */
@@ -66,15 +84,7 @@ XmlDocNode::getXmlDocument()
 XmlDocument*
 XmlDocNode::getDocument()
 {
-    if ( this->_parent == nullptr )
-        return this->_doc;
-
-    XmlDocNode * p = this;
-
-    while ( p->getParent() != nullptr )
-        p = (XmlDocNode*) p->getParent();
-
-    return p->getDocument();
+    return this->_doc;
 }
 
 }  // namespace

@@ -50,6 +50,24 @@ git clone https://github.com/tcarland/tcamake.git
 Then run 'make' to build the library.
 
 
+## Usage Notes
+
+- By default, whitespace between elements is kept as child nodes named
+  'text'. Call `XmlDocument::setKeepBlanks(false)` before reading a
+  document to drop them.
+- `XmlNode::getText()` returns the trimmed text of an element, while
+  `getNodeContent()` returns the raw content of text-type nodes only.
+- `XmlNode::setNodeContent()` replaces all children of an element with
+  the given (literal) text; an empty string clears the content.
+- `findNode(name, key)` with no value matches the first child having
+  the attribute `key`.
+- `XmlNode(parent, name)` creates element nodes only.
+- XmlDocument no longer calls libxml2's global `xmlCleanupParser()`.
+  Applications may call `XmlDocument::LibCleanup()` once at exit after
+  all documents are destroyed.
+- XmlDocument, XmlNode, and XmlAttribute objects are not copyable.
+
+
 ## Contact
 
 Use the issues board for this project as linked above.

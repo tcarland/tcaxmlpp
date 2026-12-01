@@ -15,8 +15,7 @@ RUN apt-get -y --no-install-recommends install \
     libxml2-dev && \
     chown -R tdh:tdh /opt/tcaxmlpp
 
-WORKDIR /opt
-
-RUN cd tcaxmlpp && make arlib && make install && make distclean
-
+WORKDIR /opt/tcaxmlpp
 USER tdh
+
+RUN make arlib && make install && make clean

@@ -23,6 +23,7 @@
  **/
 #define _TCAXMLPP_XMLNODE_CPP_
 
+#include <cstdio>
 #include <iostream>
 #include <algorithm>
 
@@ -50,7 +51,7 @@ XmlNode::XmlNode ( XmlNode     * parent,
       _node(node),
       _type(XML_ELEMENT_NODE),
       _name(),
-      _debug(false)
+      _debug(parent ? parent->_debug : false)
 {
     if ( _node )
     {
@@ -68,16 +69,20 @@ XmlNode::XmlNode ( XmlNode     * parent,
 }
 
 
-/**  Creates a new, unattached node. */
+/**  Creates a new element node, attached to the parent if provided. */
 XmlNode::XmlNode ( XmlNode           * parent,
                    const std::string & name,
                    int                 type )
     : _parent(parent),
+      _type(XML_ELEMENT_NODE),
       _name(name),
-      _debug(false)
+      _debug(parent ? parent->_debug : false)
 {
-    _node   = ::xmlNewNode(NULL, (const xmlChar*) _name.c_str());
-    _type   = (xmlElementType) type;
+    if ( _debug && type != XML_ELEMENT_NODE )
+        printf("XmlNode(): node type %d not supported, creating element <%s>\n",
+            type, _name.c_str());
+
+    _node = ::xmlNewNode(nullptr, (const xmlChar*) _name.c_str());
 
     if ( _parent ) {
         ::xmlAddChild(_parent->getNode(), _node);
@@ -163,11 +168,68 @@ XmlNode::getNodeContent() const
     return _text;
 }
 
+/**  Replaces the content of this node with the provided text. For
+  *  element nodes, all existing children are removed (and their
+  *  XmlNode objects deleted) and replaced by a single text node.
+  *  The text is taken literally (no entity parsing). An empty string
+  *  clears the content.
+ **/
 void
 XmlNode::setNodeContent ( const std::string & txt )
 {
+    XmlNodeIter  nIter;
+
+    if ( _node == nullptr )
+        return;
+
+    // xmlNodeSetContent frees the libxml2 children, so release the
+    // wrappers first; their nodes are still linked and are not freed here.
+    for ( nIter = _kids.begin(); nIter != _kids.end(); ++nIter )
+    {
+        if ( (*nIter) )
+            delete *nIter;
+    }
+    _kids.clear();
+
+    ::xmlNodeSetContent(_node, nullptr);
+
     if ( ! txt.empty() )
-        ::xmlNodeSetContent(_node, (const xmlChar*) txt.c_str());
+        ::xmlNodeAddContentLen(_node, (const xmlChar*) txt.data(), (int) txt.size());
+
+    _text.clear();
+    if ( _node->content )
+        _text = (char*) _node->content;
+
+    this->recursiveWalk();
+}
+
+/**  Returns the concatenated text of this node's direct text and
+  *  CDATA children, with leading and trailing whitespace removed.
+  *  Unlike getNodeContent(), this returns the text of an element.
+ **/
+std::string
+XmlNode::getText() const
+{
+    const char * ws   = " \t\r\n";
+    std::string  text;
+    xmlNodePtr   chld;
+
+    if ( _node == nullptr )
+        return text;
+
+    for ( chld = _node->children; chld; chld = chld->next )
+    {
+        if ( (chld->type == XML_TEXT_NODE || chld->type == XML_CDATA_SECTION_NODE)
+             && chld->content )
+            text.append((const char*) chld->content);
+    }
+
+    size_t  beg = text.find_first_not_of(ws);
+
+    if ( beg == std::string::npos )
+        return std::string();
+
+    return text.substr(beg, text.find_last_not_of(ws) - beg + 1);
 }
 
 /** Returns the parent XmlNode or nullptr if this node is the root
@@ -201,7 +263,7 @@ XmlNode::hasAttributes() const
 bool
 XmlNode::isRootElement() const
 {
-    return(_parent != nullptr);
+    return(_parent == nullptr);
 }
 
 std::string&
@@ -210,8 +272,9 @@ XmlNode::getErrorStr()
     return _errStr;
 }
 
-/** Finds the first node named 'nodename' and with the given
-  * attribute/value pair if provided.
+/** Finds the first direct child named 'nodename' and with the given
+  * attribute/value pair if provided. If only the attribute key is
+  * provided, the first child having that attribute is returned.
  **/
 XmlNode*
 XmlNode::findNode ( const std::string & nodename,
@@ -416,10 +479,19 @@ XmlNode::setAttr ( const std::string & key, const std::string & val )
     return;
 }
 
+/**  Sets the debug flag on this node and all of its children. */
 void
 XmlNode::setDebug ( bool d )
 {
+    XmlNodeIter  nIter;
+
     this->_debug = d;
+
+    for ( nIter = _kids.begin(); nIter != _kids.end(); ++nIter )
+    {
+        if ( (*nIter) )
+            (*nIter)->setDebug(d);
+    }
 }
 
 void
@@ -467,11 +539,8 @@ XmlNode::RecursiveFindNode ( XmlNode * root,
     if ( root == nullptr )
         return nullptr;
 
-    if ( root->getNodeName().compare(name) == 0
-        && root->getAttr(key).compare(val) == 0 )
-    {
+    if ( FindXmlNodeName(name, key, val)(root) )
         return root;
-    }
 
     XmlNodeIter    nIter;
     XmlNodeList  & kids  = root->getNodeList();
@@ -479,11 +548,6 @@ XmlNode::RecursiveFindNode ( XmlNode * root,
 
     for ( nIter = kids.begin(); nIter != kids.end(); ++nIter )
     {
-        node = (*nIter)->findNode(name, key, val);
-
-        if ( node != nullptr )
-            break;
-
         node = XmlNode::RecursiveFindNode(*nIter, name, key, val);
 
         if ( node != nullptr )
@@ -499,12 +563,22 @@ XmlNode::FindXmlNode::operator() ( const XmlNode * n )
     return(this->node == n);
 }
 
+/**  Matches on node name and, optionally, an attribute. With a key
+  *  and an empty value, matches any node having that attribute.
+ **/
 bool
 XmlNode::FindXmlNodeName::operator() ( const XmlNode * node )
 {
-    if ( node->getNodeName().compare(name) == 0 )
-        return(node->getAttr(key).compare(val) == 0);
-    return false;
+    if ( node == nullptr || node->getNodeName().compare(name) != 0 )
+        return false;
+
+    if ( key.empty() )
+        return val.empty();
+
+    if ( val.empty() )
+        return node->hasAttr(key);
+
+    return(node->getAttr(key).compare(val) == 0);
 }
 
 bool

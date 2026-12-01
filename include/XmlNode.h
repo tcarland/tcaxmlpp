@@ -72,6 +72,10 @@ class XmlNode {
                 xmlNodePtr          node,
                 bool                recursive_walk = true );
 
+    /**  Creates a new element node. Only element nodes are supported;
+      *  the type parameter is retained for compatibility and any value
+      *  other than XML_ELEMENT_NODE is ignored.
+     **/
     XmlNode   ( XmlNode           * parent,
                 const std::string & name,
                 int                 type = XML_ELEMENT_NODE );
@@ -94,6 +98,7 @@ class XmlNode {
 
     std::string    getNodeContent() const;
     void           setNodeContent    ( const std::string & txt );
+    std::string    getText() const;
 
     // children
     inline size_t  children()  const { return _kids.size(); }
