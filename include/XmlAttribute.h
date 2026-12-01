@@ -51,6 +51,9 @@ class XmlAttribute {
 
     virtual ~XmlAttribute();
 
+    XmlAttribute   ( const XmlAttribute & ) = delete;
+    XmlAttribute&  operator= ( const XmlAttribute & ) = delete;
+
     xmlAttrPtr          getNode()        { return _node; }
     const std::string&  getKey() const   { return _key; }
     const std::string&  getValue() const { return _val; }

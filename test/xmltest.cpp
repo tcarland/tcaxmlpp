@@ -1,6 +1,7 @@
 // xmltest.cpp
 //
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 
 #include "XmlDocument.h"
@@ -38,6 +39,10 @@ int main ( int argc, char ** argv )
     //
     printf("Find A node:\n");
     XmlNode * tnode = root->findNode("tnmsd");
+    if ( tnode == nullptr ) {
+        printf("Failed to find node <tnmsd>\n");
+        return -1;
+    }
     XmlNode * cnode = tnode->findNode("client", "name", "server_a");
     if ( cnode ) {
         printf("  Found node: %s : %s\n", cnode->getNodeName().c_str(),

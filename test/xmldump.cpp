@@ -1,3 +1,6 @@
+#include <cstdio>
+#include <cstdlib>
+
 #include "XmlDocument.h"
 using namespace tcaxmlpp;
 
@@ -9,7 +12,7 @@ void usage()
 
 int main ( int argc, char **argv )
 {
-    if ( argc == 0 )
+    if ( argc < 2 )
         usage();
 
     std::string file = argv[1];

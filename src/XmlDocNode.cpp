@@ -55,6 +55,14 @@ XmlDocNode::XmlDocNode ( XmlDocument * doc,
 {}
 
 
+/**  Alias for getDocument() */
+XmlDocument*
+XmlDocNode::getXmlDocument()
+{
+    return this->getDocument();
+}
+
+
 XmlDocument*
 XmlDocNode::getDocument()
 {

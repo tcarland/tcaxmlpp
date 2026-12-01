@@ -362,7 +362,7 @@ XmlNode::removeAttr ( const std::string & key )
     XmlAttrIter    aIter;
 
     if ( (aIter = _attrs.find(key)) == _attrs.end() )
-	return false;
+        return false;
 
     attr = (XmlAttribute*) aIter->second;
 
@@ -464,6 +464,9 @@ XmlNode::RecursiveFindNode ( XmlNode * root,
                              const std::string & key,
                              const std::string & val )
 {
+    if ( root == nullptr )
+        return nullptr;
+
     if ( root->getNodeName().compare(name) == 0
         && root->getAttr(key).compare(val) == 0 )
     {

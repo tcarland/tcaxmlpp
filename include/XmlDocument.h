@@ -74,6 +74,9 @@ class XmlDocument {
 
     virtual  ~XmlDocument();
 
+    XmlDocument    ( const XmlDocument & ) = delete;
+    XmlDocument&   operator= ( const XmlDocument & ) = delete;
+
 
     bool                 initDocument   ( const std::string & filename,
                                           bool create = false );
