@@ -16,6 +16,7 @@ RUN apt-get -y --no-install-recommends install \
     chown -R tdh:tdh /opt/tcaxmlpp
 
 WORKDIR /opt/tcaxmlpp
-USER tdh
 
 RUN make arlib && make install && make clean
+
+USER tdh

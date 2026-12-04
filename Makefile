@@ -63,11 +63,7 @@ doc-clean:
 	@echo
 
 .PHONY: test check memcheck
-test:
-	( cd test; $(MAKE) all )
-	@echo
-
-check: lib
+test: lib
 	( cd test; $(MAKE) all )
 	( cd test; LD_LIBRARY_PATH=../lib ./unittest )
 	( cd test; LD_LIBRARY_PATH=../lib ./xmltest test.xml > /dev/null )
