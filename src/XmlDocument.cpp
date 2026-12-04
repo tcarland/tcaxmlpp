@@ -24,6 +24,7 @@
 #define _TCAXMLPP_XMLDOCUMENT_CPP_
 
 #include <fstream>
+#include <climits>
 
 #include "XmlDocument.h"
 #include "XmlNode.h"
@@ -39,7 +40,7 @@ bool
 XmlDocument::_Libinit = false;
 
 const char*
-XmlDocument::_Version = "1.4.2";
+XmlDocument::_Version = "1.5.0";
 
 
 //-------------------------------------------------------------//
@@ -59,7 +60,8 @@ XmlDocument::XmlDocument()
       _doc(nullptr),
       _root(nullptr),
       _nodeFactory(new DefaultNodeFactory()),
-      _debug(false)
+      _debug(false),
+      _keepBlanks(true)
 {
     if ( ! XmlDocument::_Libinit )
         XmlDocument::LibInit();
@@ -71,7 +73,8 @@ XmlDocument::XmlDocument ( const char * xmlfrag, size_t len )
       _doc(nullptr),
       _root(nullptr),
       _nodeFactory(new DefaultNodeFactory()),
-      _debug(false)
+      _debug(false),
+      _keepBlanks(true)
 {
     if ( ! XmlDocument::_Libinit )
         XmlDocument::LibInit();
@@ -85,7 +88,8 @@ XmlDocument::XmlDocument ( const std::string & filename, bool create )
       _doc(nullptr),
       _root(nullptr),
       _nodeFactory(new DefaultNodeFactory()),
-      _debug(false)
+      _debug(false),
+      _keepBlanks(true)
 {
     if ( ! XmlDocument::_Libinit )
         XmlDocument::LibInit();
@@ -132,7 +136,8 @@ XmlDocument::initDocument ( const std::string & filename, bool create )
         node = ::xmlNewNode(NULL, (const xmlChar*) _roottag.c_str());
         ::xmlDocSetRootElement(_doc, node);
 
-        _root = new XmlNode(nullptr, node); // pass false too??
+        _root = (*this->_nodeFactory)(nullptr, node);
+        _root->setDebug(this->_debug);
         _root->setAttr("Version", std::string(DEFAULT_ROOT_VERSION));
         result = true;
     } else {
@@ -267,7 +272,9 @@ XmlDocument::saveDocument()
 
 
 /**  Clears the document object of all data structures, essentially
-  *  resetting the object to nil. */
+  *  resetting the object to nil. Note this no longer calls the global
+  *  xmlCleanupParser(); see XmlDocument::LibCleanup().
+ **/
 void
 XmlDocument::clearDocument()
 {
@@ -279,8 +286,6 @@ XmlDocument::clearDocument()
         xmlFreeDoc(_doc);
         _doc = nullptr;
     }
-
-    xmlCleanupParser();
 }
 
 //-------------------------------------------------------------//
@@ -316,6 +321,8 @@ XmlDocument::getRootNode()
   *  This is the default behavior unless erase is false, in
   *  which case the detached node is returned, and it is the
   *  callers responsibility to free the object.
+  *  If no underlying document exists yet (eg. default constructed),
+  *  a new empty document is created to hold the root node.
  **/
 XmlNode*
 XmlDocument::setRootNode ( XmlNode * node, bool erase )
@@ -325,6 +332,14 @@ XmlDocument::setRootNode ( XmlNode * node, bool erase )
 
     if ( node == nullptr || node->getNode() == nullptr )
         return nullptr;
+
+    if ( _doc == nullptr )
+    {
+        if ( (_doc = ::xmlNewDoc((const xmlChar*) "1.0")) == nullptr ) {
+            _errStr = "XmlDocument Error: unable to allocate document";
+            return nullptr;
+        }
+    }
 
     if ( _root )
     {
@@ -389,7 +404,7 @@ bool
 XmlDocument::initParser ( const std::string & filename )
 {
     if ( filename.length() > 0 )
-        _doc = ::xmlParseFile(filename.c_str());
+        _doc = ::xmlReadFile(filename.c_str(), nullptr, this->parserOptions());
 
     if ( _doc == nullptr ) {
         _errStr = "XmlDocument Error: parse error in XML document: ";
@@ -413,7 +428,12 @@ XmlDocument::initParser ( const std::string & filename )
 bool
 XmlDocument::initParser ( const char * xmlblob, size_t len )
 {
-    _doc = ::xmlParseMemory(xmlblob, len);
+    if ( xmlblob == nullptr || len > INT_MAX ) {
+        _errStr = "XmlDocument Error: invalid xml buffer";
+        return false;
+    }
+
+    _doc = ::xmlReadMemory(xmlblob, (int) len, nullptr, nullptr, this->parserOptions());
 
     if ( _doc == nullptr ) {
         _errStr = "XmlDocument Error in parse: xml malformed";
@@ -507,10 +527,51 @@ XmlDocument::attachNode ( XmlNode * parent, XmlNode * node )
 
 //-------------------------------------------------------------//
 
+/**  Returns the libxml2 parser options (xmlParserOption flags)
+  *  used when reading a document.
+ **/
+int
+XmlDocument::parserOptions() const
+{
+    int opts = 0;
+
+    if ( ! _keepBlanks )
+        opts |= XML_PARSE_NOBLANKS;
+
+    return opts;
+}
+
+//-------------------------------------------------------------//
+
+/**  Sets whether ignorable whitespace (blank text nodes between
+  *  elements) is kept when parsing. The default is true, which
+  *  results in whitespace-only 'text' child nodes. This must be
+  *  set prior to readFile(), readMemory() or initDocument().
+ **/
+void
+XmlDocument::setKeepBlanks ( bool keep )
+{
+    this->_keepBlanks = keep;
+}
+
+bool
+XmlDocument::getKeepBlanks() const
+{
+    return this->_keepBlanks;
+}
+
+//-------------------------------------------------------------//
+
+/**  Sets the debug flag, which is also applied to the root node
+  *  and all of its children if a document exists.
+ **/
 void
 XmlDocument::setDebug ( bool d )
 {
     this->_debug = d;
+
+    if ( _root )
+        _root->setDebug(d);
 }
 
 
@@ -550,6 +611,20 @@ const char*
 XmlDocument::Version()
 {
     return _Version;
+}
+
+//-------------------------------------------------------------//
+
+/**  Releases libxml2's global parser state via xmlCleanupParser().
+  *  This should be called at most once, at application exit, after
+  *  all XmlDocument objects have been destroyed and when no other
+  *  code in the process is using libxml2.
+ **/
+void
+XmlDocument::LibCleanup()
+{
+    ::xmlCleanupParser();
+    _Libinit = false;
 }
 
 //-------------------------------------------------------------//

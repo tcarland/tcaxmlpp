@@ -50,8 +50,9 @@ class XmlDocNodeFactory : public XmlNodeFactory {
 };
 
 
-/** A sepecialized XmlNode object that holds a reference
-  * to its parent document.
+/** A specialized XmlNode object that holds a reference
+  * to its parent document. All child nodes created while
+  * parsing are also XmlDocNode objects.
  **/
 class XmlDocNode : public XmlNode {
 
@@ -64,6 +65,10 @@ class XmlDocNode : public XmlNode {
 
     XmlDocument* getXmlDocument();
     XmlDocument* getDocument();
+
+  protected:
+
+    virtual void recursiveWalk();
 
   protected:
 

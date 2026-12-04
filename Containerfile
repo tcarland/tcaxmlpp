@@ -1,4 +1,4 @@
-FROM ghcr.io/tcarland/tcanetpp:v1.7.2
+FROM ghcr.io/tcarland/tcanetpp:v1.7.3
 
 LABEL description="tcaxmlpp build container"
 LABEL author="Timothy C. Arland <tcarland at gmail dot com>"
@@ -15,8 +15,8 @@ RUN apt-get -y --no-install-recommends install \
     libxml2-dev && \
     chown -R tdh:tdh /opt/tcaxmlpp
 
-WORKDIR /opt
+WORKDIR /opt/tcaxmlpp
 
-RUN cd tcaxmlpp && make arlib && make install && make distclean
+RUN make arlib && make install && make clean
 
 USER tdh

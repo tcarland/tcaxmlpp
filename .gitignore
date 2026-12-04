@@ -33,3 +33,6 @@ lib
 test/nodeftest
 test/xmldump
 test/xmltest
+test/unittest
+test/xmltestout.xml
+test/unittest-*.xml

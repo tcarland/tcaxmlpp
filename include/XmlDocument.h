@@ -99,6 +99,9 @@ class XmlDocument {
 
     void                 setNodeFactory ( XmlNodeFactory * nodeFactory );
 
+    void                 setKeepBlanks  ( bool keep );
+    bool                 getKeepBlanks()  const;
+
     void                 setDebug       ( bool d );
     const std::string&   getErrorStr()    const;
 
@@ -107,6 +110,7 @@ class XmlDocument {
 
     static bool          IsReadable     ( const std::string & filename );
     static const char*   Version();
+    static void          LibCleanup();
 
 
   protected:
@@ -115,6 +119,8 @@ class XmlDocument {
     virtual bool         initParser     ( const char * fragment, size_t len );
 
     virtual bool         validate();
+
+    int                  parserOptions() const;
 
     static  void         LibInit();
 
@@ -131,6 +137,7 @@ class XmlDocument {
     XmlNode*            _root;
     XmlNodeFactory*     _nodeFactory;
     bool                _debug;
+    bool                _keepBlanks;
 
     static bool         _Libinit;
     static const char*  _Version;
