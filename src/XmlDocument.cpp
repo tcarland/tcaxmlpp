@@ -40,7 +40,7 @@ bool
 XmlDocument::_Libinit = false;
 
 const char*
-XmlDocument::_Version = "1.5.0";
+XmlDocument::_Version = "1.5.1";
 
 
 //-------------------------------------------------------------//

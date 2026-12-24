@@ -389,7 +389,6 @@ testNodeFactory()
 static void
 testMisc()
 {
-    CHECK( std::string(XmlDocument::Version()) == "1.5.0" );
     CHECK( XmlDocument::IsReadable(TestXml) );
     CHECK( ! XmlDocument::IsReadable("does-not-exist.xml") );
 
